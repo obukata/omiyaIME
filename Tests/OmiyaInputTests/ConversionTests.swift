@@ -91,10 +91,12 @@ final class ConversionTests: XCTestCase {
                          "時計⌚︎", "候補", "変換"],
             userCandidates: ["候補", "😀", "test@example.com", "候補"]
         )
-        // User-registered English text (e.g. an e-mail address) is kept; converter English is not.
-        let expected = ["候補", "test@example.com", "変換", "1", "１", "★", "ＩＴ企業", "時計⌚︎", "よみ"]
+        // Registered words go to their own column. User-registered English text (e.g. an e-mail address)
+        // is kept there; converter English is not.
+        let expected = ["変換", "1", "１", "★", "ＩＴ企業", "時計⌚︎", "候補", "よみ"]
         XCTAssertTrue(CandidatePolicy.ranked(segment) == expected)
         XCTAssertTrue(CandidatePolicy.ranked(segment) == expected)
+        XCTAssertEqual(CandidatePolicy.dictionary(segment), ["候補", "test@example.com"])
     }
 
     func testFilteredCandidatesCannotBeDirectlyConfirmed() {
@@ -103,6 +105,51 @@ final class ConversionTests: XCTestCase {
         _ = session.handle(.space)
         XCTAssertTrue(session.selectCandidate("☺", confirm: true) == .passThrough)
         XCTAssertTrue(session.selectCandidate("京", confirm: true) == .commit("京天気"))
+    }
+
+    func testTabSwitchesBetweenStandardAndDictionaryColumns() {
+        var session = preparedSession(FixtureConverter(dictionary: ["▲", "上手"]))
+        let first = presentation(session.handle(.space))
+        XCTAssertTrue(first?.text == "今日天気")
+        XCTAssertTrue(first?.dictionaryCandidates.isEmpty == true)
+
+        let listed = presentation(session.handle(.space))
+        XCTAssertTrue(listed?.visibleCandidates == ["今日", "京", "きょう"])
+        XCTAssertTrue(listed?.dictionaryCandidates == ["▲", "上手"])
+        XCTAssertEqual(listed?.isDictionaryFocused, false)
+        XCTAssertEqual(presentation(session.handle(.nextCandidate))?.selectedCandidate, 1)
+
+        let dictionary = presentation(session.handle(.tab))
+        XCTAssertEqual(dictionary?.isDictionaryFocused, true)
+        XCTAssertTrue(dictionary?.text == "▲天気")
+        XCTAssertTrue(presentation(session.handle(.nextCandidate))?.text == "上手天気")
+        XCTAssertTrue(presentation(session.handle(.space))?.text == "▲天気")
+
+        // Back to the standard column, which kept its own selection.
+        let standard = presentation(session.handle(.tab))
+        XCTAssertEqual(standard?.isDictionaryFocused, false)
+        XCTAssertTrue(standard?.text == "京天気")
+        _ = session.handle(.tab)
+        XCTAssertTrue(session.handle(.enter) == .commit("▲天気"))
+    }
+
+    func testTabBeforeTheListShowsItAndTabWithoutDictionaryStaysPut() {
+        var session = preparedSession(FixtureConverter(dictionary: ["▲"]))
+        _ = session.handle(.space)
+        let shown = presentation(session.handle(.tab))
+        XCTAssertEqual(shown?.isDictionaryFocused, true)
+        XCTAssertTrue(shown?.visibleCandidates.isEmpty == false)
+        XCTAssertTrue(session.selectCandidate("京", inDictionary: false, confirm: true) == .commit("京天気"))
+
+        var plain = preparedSession(FixtureConverter())
+        _ = plain.handle(.space)
+        let kept = presentation(plain.handle(.tab))
+        XCTAssertEqual(kept?.isDictionaryFocused, false)
+        XCTAssertTrue(kept?.text == "今日天気")
+        // Without a conversion, Tab is left to the application as before.
+        var typing = InputSession()
+        _ = typing.handle(.text("a"))
+        XCTAssertTrue(typing.handle(.tab) == .passThrough)
     }
 
     private func preparedSession(_ converter: FixtureConverter) -> InputSession {
@@ -122,10 +169,12 @@ final class ConversionTests: XCTestCase {
 
 private final class FixtureConverter: KanaKanjiConverter {
     let invalid: Bool
+    let dictionary: [String]
     var requests: [[Int]?] = []
 
-    init(invalid: Bool = false) {
+    init(invalid: Bool = false, dictionary: [String] = []) {
         self.invalid = invalid
+        self.dictionary = dictionary
     }
 
     func convert(_ reading: String, segmentLengths: [Int]?) -> [ConversionSegment]? {
@@ -135,7 +184,7 @@ private final class FixtureConverter: KanaKanjiConverter {
             return [ConversionSegment(reading: "きょうて", candidates: ["今日手"]),
                     ConversionSegment(reading: "んき", candidates: ["んき"])]
         }
-        return [ConversionSegment(reading: "きょう", candidates: ["☺", "今日", "京"]),
+        return [ConversionSegment(reading: "きょう", candidates: ["☺", "今日", "京"], userCandidates: dictionary),
                 ConversionSegment(reading: "てんき", candidates: ["天気", "転機"])]
     }
 }

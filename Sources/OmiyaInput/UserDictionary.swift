@@ -58,7 +58,12 @@ public struct UserDictionaryConverter: KanaKanjiConverter {
                 result = resized
             }
             if rows[reading] != nil, result?.count != 1 || result?.first?.reading != reading {
-                result = [ConversionSegment(reading: reading, candidates: [])]
+                // The whole reading is one registered word; keep the converter's own candidates for it
+                // in the standard column when it can give them.
+                let length = reading.unicodeScalars.count
+                let whole = length <= 255 ? base.convert(reading, segmentLengths: [length]) : nil
+                result = whole?.count == 1 && whole?.first?.reading == reading
+                    ? whole : [ConversionSegment(reading: reading, candidates: [])]
             }
         }
 

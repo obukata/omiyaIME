@@ -49,7 +49,15 @@ final class MozcIntegrationTests: XCTestCase {
             XCTFail("The registered entry should convert")
             return
         }
-        XCTAssertTrue(registered.text == entry.phrase)
+        // The whole reading stays one segment; the registered word waits in the dictionary column.
+        XCTAssertTrue(registered.text != entry.phrase)
+        XCTAssertEqual(registered.selection, 0..<registered.text.utf16.count)
+        guard case .markConversion(let dictionary) = dictionarySession.handle(.tab) else {
+            return XCTFail("Tab should move to the dictionary column")
+        }
+        XCTAssertTrue(dictionary.dictionaryCandidates == [entry.phrase])
+        XCTAssertFalse(dictionary.visibleCandidates.contains(entry.phrase))
+        XCTAssertTrue(dictionary.text == entry.phrase)
         XCTAssertTrue(dictionarySession.handle(.enter) == .commit(entry.phrase))
     }
 
