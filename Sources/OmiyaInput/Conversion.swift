@@ -66,6 +66,12 @@ enum CandidatePolicy {
         // half-width digits (2026-11-27 user request). They come last and never lead.
         let readings = [segment.reading, Self.fullWidth(segment.reading), Self.halfWidth(segment.reading)]
             .filter { isAllowedUserPhrase($0) && seen.insert($0).inserted }
+        // Digits typed in Japanese mode are full-width (2026-11-27 user answer), so a reading made only of
+        // digits keeps that typed form first; the number forms (① 一 1,000 …) follow (2026-11-30).
+        if !segment.reading.isEmpty, segment.reading.unicodeScalars.allSatisfy({ (0xFF10...0xFF19).contains($0.value) }) {
+            let all = converted + readings
+            return [segment.reading] + all.filter { $0 != segment.reading }
+        }
         return converted + readings
     }
 

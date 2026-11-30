@@ -78,7 +78,10 @@ final class ConversionTests: XCTestCase {
         let english = ConversionSegment(reading: "IME", candidates: ["IME", "ＩＭＥ"])
         XCTAssertEqual(CandidatePolicy.ranked(english), ["IME", "ＩＭＥ"])
         let digits = ConversionSegment(reading: "１２３", candidates: ["百二十三"])
-        XCTAssertEqual(CandidatePolicy.ranked(digits), ["百二十三", "１２３", "123"])
+        XCTAssertEqual(CandidatePolicy.ranked(digits), ["１２３", "百二十三", "123"])
+        // Typed digits stay first even when the converter puts another number form first.
+        let one = ConversionSegment(reading: "１", candidates: ["1", "一", "１", "Ⅰ", "①"])
+        XCTAssertEqual(CandidatePolicy.ranked(one), ["１", "1", "一", "①"])
         let kana = ConversionSegment(reading: "よみ", candidates: ["読み"])
         XCTAssertEqual(CandidatePolicy.ranked(kana), ["読み", "よみ"])
     }
