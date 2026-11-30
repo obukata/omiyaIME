@@ -1,0 +1,18 @@
+--- a/src/rewriter/BUILD.bazel
++++ b/src/rewriter/BUILD.bazel
+@@ -293,6 +293,7 @@
+         "number_rewriter.cc",
+     ],
+     hdrs = ["number_rewriter.h"],
++    visibility = ["//converter:__pkg__"],
+     deps = [
+         ":number_compound_util",
+         ":rewriter_interface",
+@@ -1688,6 +1689,7 @@
+ mozc_cc_library(
+     name = "merger_rewriter",
+     hdrs = ["merger_rewriter.h"],
++    visibility = ["//converter:__pkg__"],
+     deps = [
+         ":rewriter_interface",
+         "//converter:segments",

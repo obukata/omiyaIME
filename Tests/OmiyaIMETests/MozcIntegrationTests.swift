@@ -61,6 +61,27 @@ final class MozcIntegrationTests: XCTestCase {
         XCTAssertTrue(dictionarySession.handle(.enter) == .commit(entry.phrase))
     }
 
+    func testNumberFormsAreOfferedWithoutLatinForms() throws {
+        guard let path = ProcessInfo.processInfo.environment["OMIYAIME_TEST_BUNDLE"] else {
+            throw XCTSkip("Set OMIYAIME_TEST_BUNDLE to a development app with Mozc.")
+        }
+        let converter = try XCTUnwrap(MozcConverter(bundle: try XCTUnwrap(Bundle(path: path))))
+        var session = InputSession(converter: converter)
+        _ = session.handle(.text("1"))
+        _ = session.handle(.space)
+        guard case .markConversion(let one) = session.handle(.space) else {
+            return XCTFail("A second Space should show candidates")
+        }
+        XCTAssertEqual(one.visibleCandidates.first, "１")
+        for form in ["①", "一", "壱", "１", "1"] {
+            XCTAssertTrue(one.visibleCandidates.contains(form), "\(form) in \(one.visibleCandidates)")
+        }
+        // Roman numerals count as Latin letters and stay out (2026-11-30 user answer).
+        XCTAssertFalse(one.visibleCandidates.contains("Ⅰ"))
+        XCTAssertFalse(one.visibleCandidates.contains("ⅰ"))
+        XCTAssertFalse(one.visibleCandidates.contains { $0.range(of: #"\p{Latin}"#, options: .regularExpression) != nil })
+    }
+
     func testSymbolsAreOfferedAfterRegularCandidatesWithoutEmoji() throws {
         guard let path = ProcessInfo.processInfo.environment["OMIYAIME_TEST_BUNDLE"] else {
             throw XCTSkip("Set OMIYAIME_TEST_BUNDLE to a development app with Mozc.")
