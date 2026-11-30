@@ -62,6 +62,9 @@ final class CandidateWindow {
 @MainActor
 private final class CandidateListView: NSView {
     private static let font = NSFont.systemFont(ofSize: 17)
+    /// The dictionary column is rarely used, so it is a little quieter: smaller text and no numbers
+    /// (2026-11-30 user request).
+    private static let dictionaryFont = NSFont.systemFont(ofSize: 15)
     private static let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
     private static let titleFont = NSFont.systemFont(ofSize: 11, weight: .medium)
     private static let moreImage = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: "次の候補あり")?
@@ -96,10 +99,13 @@ private final class CandidateListView: NSView {
             hasFooter = pages > 1
         }
 
+        var font: NSFont { isDictionary ? CandidateListView.dictionaryFont : CandidateListView.font }
+        var showsNumbers: Bool { !isDictionary }
+
         var width: CGFloat {
-            let textWidth = rows.map { ($0 as NSString).size(withAttributes: [.font: CandidateListView.font]).width }
-                .max() ?? 0
-            return max(isDictionary ? 110 : 130, ceil(textWidth) + CandidateListView.labelWidth + 28)
+            let textWidth = rows.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+            let label = showsNumbers ? CandidateListView.labelWidth : 0
+            return max(isDictionary ? 90 : 130, ceil(textWidth) + label + 28)
         }
     }
 
@@ -166,10 +172,13 @@ private final class CandidateListView: NSView {
             }
             let labelColor: NSColor = isSelected
                 ? .alternateSelectedControlTextColor.withAlphaComponent(0.7) : .tertiaryLabelColor
-            let label = NSAttributedString(string: "\(index + 1)", attributes: [.font: Self.labelFont, .foregroundColor: labelColor])
-            label.draw(at: NSPoint(x: row.minX + 9, y: row.midY - label.size().height / 2))
-            let candidate = NSAttributedString(string: text, attributes: [.font: Self.font, .foregroundColor: textColor])
-            candidate.draw(at: NSPoint(x: row.minX + Self.labelWidth + 9, y: row.midY - candidate.size().height / 2))
+            if column.showsNumbers {
+                let label = NSAttributedString(string: "\(index + 1)", attributes: [.font: Self.labelFont, .foregroundColor: labelColor])
+                label.draw(at: NSPoint(x: row.minX + 9, y: row.midY - label.size().height / 2))
+            }
+            let candidate = NSAttributedString(string: text, attributes: [.font: column.font, .foregroundColor: textColor])
+            let textX = row.minX + (column.showsNumbers ? Self.labelWidth : 0) + 9
+            candidate.draw(at: NSPoint(x: textX, y: row.midY - candidate.size().height / 2))
         }
         if column.hasMore, let image = Self.moreImage {
             let tinted = NSImage(size: image.size, flipped: false) { rect in
