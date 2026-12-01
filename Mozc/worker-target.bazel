@@ -12,6 +12,8 @@ mozc_cc_binary(
         "//protocol:commands_cc_proto",
         "//protocol:config_cc_proto",
         "//request:conversion_request",
+        "//rewriter:merger_rewriter",
+        "//rewriter:number_rewriter",
         "//rewriter:rewriter_interface",
         "//rewriter:symbol_rewriter",
     ],

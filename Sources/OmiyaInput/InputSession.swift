@@ -9,6 +9,7 @@ public struct InputSession {
         case space
         case enter
         case escape
+        case tab
         case delete
         case katakana
         case nextCandidate
@@ -120,13 +121,13 @@ public struct InputSession {
             romaji.finalizePending()
             katakana = true
             return .mark(display(romaji.markedText))
-        case .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
+        case .tab, .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
             return .passThrough
         }
     }
 
-    public mutating func selectCandidate(_ text: String, confirm: Bool) -> Action {
-        guard conversion?.selectCandidate(text) == true else { return .passThrough }
+    public mutating func selectCandidate(_ text: String, inDictionary: Bool = false, confirm: Bool) -> Action {
+        guard conversion?.selectCandidate(text, inDictionary: inDictionary) == true else { return .passThrough }
         if confirm { return finishComposition() }
         return conversion.map { .markConversion($0.presentation) } ?? .passThrough
     }
@@ -158,6 +159,8 @@ public struct InputSession {
         case .space where !active.isListVisible: active.showList()
         case .space, .nextCandidate: active.moveCandidate(by: 1)
         case .previousCandidate: active.moveCandidate(by: -1)
+        // Tab is kept while converting, even with no dictionary column, so no tab lands in the text.
+        case .tab: active.switchColumn()
         case .nextSegment: active.moveSegment(by: 1)
         case .previousSegment: active.moveSegment(by: -1)
         case .expandSegment, .shrinkSegment:

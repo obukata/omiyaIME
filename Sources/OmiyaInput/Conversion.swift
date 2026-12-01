@@ -27,21 +27,52 @@ public struct ConversionSegment: Decodable {
 public struct ConversionPresentation: Equatable, Sendable {
     public let text: String
     public let selection: Range<Int>
+    /// The standard column (converter candidates); empty until the list is shown.
     public let visibleCandidates: [String]
     public let selectedCandidate: Int
+    /// The dictionary column, shown beside the standard one; empty when no registered word matches.
+    public let dictionaryCandidates: [String]
+    public let selectedDictionaryCandidate: Int
+    /// Whether Tab has moved the selection to the dictionary column.
+    public let isDictionaryFocused: Bool
+
+    public init(text: String, selection: Range<Int>, visibleCandidates: [String], selectedCandidate: Int,
+                dictionaryCandidates: [String] = [], selectedDictionaryCandidate: Int = 0,
+                isDictionaryFocused: Bool = false) {
+        self.text = text
+        self.selection = selection
+        self.visibleCandidates = visibleCandidates
+        self.selectedCandidate = selectedCandidate
+        self.dictionaryCandidates = dictionaryCandidates
+        self.selectedDictionaryCandidate = selectedDictionaryCandidate
+        self.isDictionaryFocused = isDictionaryFocused
+    }
 }
 
 enum CandidatePolicy {
+    /// Registered words, shown in their own dictionary column (2026-11-30 user answer).
+    static func dictionary(_ segment: ConversionSegment) -> [String] {
+        var seen = Set<String>()
+        return segment.userCandidates.filter { isAllowedUserPhrase($0) && seen.insert($0).inserted }
+    }
+
+    /// The standard column: the converter's candidates only. Registered words are not mixed in;
+    /// they have their own column (2026-11-30 user answer).
     static func ranked(_ segment: ConversionSegment) -> [String] {
         var seen = Set<String>()
-        let user = segment.userCandidates.filter { isAllowedUserPhrase($0) && seen.insert($0).inserted }
         let converted = segment.candidates.filter { isAllowed($0) && seen.insert($0).inserted }
         // The reading itself is what the user typed, English letters included (e.g. "IME" typed after Shift).
         // Then the reading itself and its full-/half-width forms, for the rare full-width English or
         // half-width digits (2026-11-27 user request). They come last and never lead.
         let readings = [segment.reading, Self.fullWidth(segment.reading), Self.halfWidth(segment.reading)]
             .filter { isAllowedUserPhrase($0) && seen.insert($0).inserted }
-        return user + converted + readings
+        // Digits typed in Japanese mode are full-width (2026-11-27 user answer), so a reading made only of
+        // digits keeps that typed form first; the number forms (① 一 1,000 …) follow (2026-11-30).
+        if !segment.reading.isEmpty, segment.reading.unicodeScalars.allSatisfy({ (0xFF10...0xFF19).contains($0.value) }) {
+            let all = converted + readings
+            return [segment.reading] + all.filter { $0 != segment.reading }
+        }
+        return converted + readings
     }
 
     /// ASCII letters, digits and symbols to their full-width forms.
@@ -92,10 +123,26 @@ struct ActiveConversion {
     struct Segment {
         let reading: String
         let candidates: [String]
+        let dictionary: [String]
         var selected = 0
+        var dictionarySelected = 0
+        var isDictionaryFocused = false
 
-        var text: String { candidates[selected] }
+        var text: String { isDictionaryFocused ? dictionary[dictionarySelected] : candidates[selected] }
         var length: Int { reading.unicodeScalars.count }
+
+        /// Selects `text`, preferring the column that is focused now.
+        mutating func select(_ text: String, inDictionary: Bool) -> Bool {
+            if inDictionary {
+                guard let index = dictionary.firstIndex(of: text) else { return false }
+                dictionarySelected = index
+            } else {
+                guard let index = candidates.firstIndex(of: text) else { return false }
+                selected = index
+            }
+            isDictionaryFocused = inDictionary
+            return true
+        }
     }
 
     private(set) var segments: [Segment]
@@ -109,12 +156,18 @@ struct ActiveConversion {
         let segment = segments[focus]
         return ConversionPresentation(text: text, selection: start..<(start + segment.text.utf16.count),
                                       visibleCandidates: isListVisible ? segment.candidates : [],
-                                      selectedCandidate: segment.selected)
+                                      selectedCandidate: segment.selected,
+                                      dictionaryCandidates: isListVisible ? segment.dictionary : [],
+                                      selectedDictionaryCandidate: segment.dictionarySelected,
+                                      isDictionaryFocused: segment.isDictionaryFocused)
     }
 
     init?(_ result: [ConversionSegment]?, reading: String, lengths: [Int]? = nil) {
         guard let result, !result.isEmpty, result.map(\.reading).joined() == reading else { return nil }
-        segments = result.map { Segment(reading: $0.reading, candidates: CandidatePolicy.ranked($0)) }
+        segments = result.map {
+            Segment(reading: $0.reading, candidates: CandidatePolicy.ranked($0),
+                    dictionary: CandidatePolicy.dictionary($0))
+        }
         guard segments.allSatisfy({ !$0.reading.isEmpty && !$0.candidates.isEmpty }),
               lengths == nil || lengths == segments.map(\.length) else { return nil }
     }
@@ -125,15 +178,25 @@ struct ActiveConversion {
 
     mutating func moveCandidate(by amount: Int) {
         let segment = segments[focus]
-        let count = segment.candidates.count
-        segments[focus].selected = (segment.selected + amount + count) % count
+        if segment.isDictionaryFocused {
+            let count = segment.dictionary.count
+            segments[focus].dictionarySelected = (segment.dictionarySelected + amount + count) % count
+        } else {
+            let count = segment.candidates.count
+            segments[focus].selected = (segment.selected + amount + count) % count
+        }
         showList()
     }
 
-    mutating func selectCandidate(_ text: String) -> Bool {
-        guard isListVisible, let index = segments[focus].candidates.firstIndex(of: text) else { return false }
-        segments[focus].selected = index
-        return true
+    /// Tab: moves between the standard and dictionary columns. Each column keeps its own selection.
+    mutating func switchColumn() {
+        guard !segments[focus].dictionary.isEmpty else { return }
+        segments[focus].isDictionaryFocused.toggle()
+        showList()
+    }
+
+    mutating func selectCandidate(_ text: String, inDictionary: Bool) -> Bool {
+        isListVisible && segments[focus].select(text, inDictionary: inDictionary)
     }
 
     mutating func moveSegment(by amount: Int) {
@@ -169,9 +232,8 @@ struct ActiveConversion {
         segments = result.segments
         offset = 0
         for index in segments.indices {
-            if let old = selections[offset], old.reading == segments[index].reading,
-               let indexToKeep = segments[index].candidates.firstIndex(of: old.text) {
-                segments[index].selected = indexToKeep
+            if let old = selections[offset], old.reading == segments[index].reading {
+                _ = segments[index].select(old.text, inDictionary: old.isDictionaryFocused)
             }
             offset += segments[index].length
         }

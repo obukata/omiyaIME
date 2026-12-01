@@ -23,9 +23,10 @@ final class InputController: IMKInputController, @unchecked Sendable {
     }()
     @MainActor private lazy var candidateWindow: CandidateWindow = {
         let window = CandidateWindow()
-        window.onSelect = { [weak self] text in
+        window.onSelect = { [weak self] text, inDictionary in
             guard let self, let client = self.client() else { return }
-            _ = self.apply(self.session.selectCandidate(text, confirm: true), to: client)
+            _ = self.apply(self.session.selectCandidate(text, inDictionary: inDictionary, confirm: true),
+                           to: client)
         }
         return window
     }()
@@ -156,6 +157,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
             case kVK_Space: return .space
             case kVK_Return, kVK_ANSI_KeypadEnter: return .enter
             case kVK_Escape: return .escape
+            case kVK_Tab: return .tab
             case kVK_Delete: return .delete
             case kVK_LeftArrow: return .previousSegment
             case kVK_RightArrow: return .nextSegment
@@ -217,8 +219,7 @@ final class InputController: IMKInputController, @unchecked Sendable {
         _ = client.attributes(forCharacterIndex: conversion.selection.lowerBound, lineHeightRectangle: &anchor)
         if anchor == .zero { anchor = NSRect(origin: NSEvent.mouseLocation, size: .zero) }
         MainActor.assumeIsolated {
-            candidateWindow.show(candidates: conversion.visibleCandidates,
-                                 selected: conversion.selectedCandidate, anchor: anchor)
+            candidateWindow.show(conversion, anchor: anchor)
         }
         isShowingCandidates = true
     }
