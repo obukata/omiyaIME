@@ -18,7 +18,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
                 MainActor.assumeIsolated { DictionaryPreferences.shared.conversionEntries }
             }
         }
-        return InputSession(converter: converter)
+        let learning = MainActor.assumeIsolated { DictionaryPreferences.shared.learning }
+        return InputSession(converter: converter, learning: learning)
     }()
     @MainActor private lazy var candidateWindow: CandidateWindow = {
         let window = CandidateWindow()

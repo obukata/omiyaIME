@@ -151,6 +151,12 @@ struct ActiveConversion {
 
     var text: String { segments.map(\.text).joined() }
 
+    /// Choices to learn when committing: standard-column picks only; the dictionary column keeps
+    /// its registered order (2026-11-30 user answer).
+    var choices: [(reading: String, phrase: String, wasFirst: Bool)] {
+        segments.filter { !$0.isDictionaryFocused }.map { ($0.reading, $0.text, $0.selected == 0) }
+    }
+
     var presentation: ConversionPresentation {
         let start = segments[..<focus].reduce(0) { $0 + $1.text.utf16.count }
         let segment = segments[focus]
@@ -162,10 +168,13 @@ struct ActiveConversion {
                                       isDictionaryFocused: segment.isDictionaryFocused)
     }
 
-    init?(_ result: [ConversionSegment]?, reading: String, lengths: [Int]? = nil) {
+    /// `preferred` gives learned phrases for a reading (R-15); they lead the standard column only.
+    init?(_ result: [ConversionSegment]?, reading: String, lengths: [Int]? = nil,
+          preferred: (String) -> [String] = { _ in [] }) {
         guard let result, !result.isEmpty, result.map(\.reading).joined() == reading else { return nil }
         segments = result.map {
-            Segment(reading: $0.reading, candidates: CandidatePolicy.ranked($0),
+            Segment(reading: $0.reading,
+                    candidates: ConversionLearning.order(CandidatePolicy.ranked($0), preferred: preferred($0.reading)),
                     dictionary: CandidatePolicy.dictionary($0))
         }
         guard segments.allSatisfy({ !$0.reading.isEmpty && !$0.candidates.isEmpty }),
@@ -203,7 +212,8 @@ struct ActiveConversion {
         focus = min(max(0, focus + amount), segments.count - 1)
     }
 
-    mutating func resize(by amount: Int, reading: String, converter: any KanaKanjiConverter) {
+    mutating func resize(by amount: Int, reading: String, converter: any KanaKanjiConverter,
+                         preferred: (String) -> [String] = { _ in [] }) {
         var lengths = segments.map(\.length)
         if amount == 1, focus + 1 < lengths.count {
             lengths[focus] += 1
@@ -221,7 +231,7 @@ struct ActiveConversion {
         }
 
         guard let result = Self(converter.convert(reading, segmentLengths: lengths),
-                                reading: reading, lengths: lengths) else { return }
+                                reading: reading, lengths: lengths, preferred: preferred) else { return }
         var selections: [Int: Segment] = [:]
         var offset = 0
         for segment in segments {
