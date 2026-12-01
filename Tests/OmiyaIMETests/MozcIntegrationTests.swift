@@ -49,8 +49,37 @@ final class MozcIntegrationTests: XCTestCase {
             XCTFail("The registered entry should convert")
             return
         }
-        XCTAssertTrue(registered.text == entry.phrase)
+        // The whole reading stays one segment; the registered word waits in the dictionary column.
+        XCTAssertTrue(registered.text != entry.phrase)
+        XCTAssertEqual(registered.selection, 0..<registered.text.utf16.count)
+        guard case .markConversion(let dictionary) = dictionarySession.handle(.tab) else {
+            return XCTFail("Tab should move to the dictionary column")
+        }
+        XCTAssertTrue(dictionary.dictionaryCandidates == [entry.phrase])
+        XCTAssertFalse(dictionary.visibleCandidates.contains(entry.phrase))
+        XCTAssertTrue(dictionary.text == entry.phrase)
         XCTAssertTrue(dictionarySession.handle(.enter) == .commit(entry.phrase))
+    }
+
+    func testNumberFormsAreOfferedWithoutLatinForms() throws {
+        guard let path = ProcessInfo.processInfo.environment["OMIYAIME_TEST_BUNDLE"] else {
+            throw XCTSkip("Set OMIYAIME_TEST_BUNDLE to a development app with Mozc.")
+        }
+        let converter = try XCTUnwrap(MozcConverter(bundle: try XCTUnwrap(Bundle(path: path))))
+        var session = InputSession(converter: converter)
+        _ = session.handle(.text("1"))
+        _ = session.handle(.space)
+        guard case .markConversion(let one) = session.handle(.space) else {
+            return XCTFail("A second Space should show candidates")
+        }
+        XCTAssertEqual(one.visibleCandidates.first, "１")
+        for form in ["①", "一", "壱", "１", "1"] {
+            XCTAssertTrue(one.visibleCandidates.contains(form), "\(form) in \(one.visibleCandidates)")
+        }
+        // Roman numerals count as Latin letters and stay out (2026-11-30 user answer).
+        XCTAssertFalse(one.visibleCandidates.contains("Ⅰ"))
+        XCTAssertFalse(one.visibleCandidates.contains("ⅰ"))
+        XCTAssertFalse(one.visibleCandidates.contains { $0.range(of: #"\p{Latin}"#, options: .regularExpression) != nil })
     }
 
     func testSymbolsAreOfferedAfterRegularCandidatesWithoutEmoji() throws {

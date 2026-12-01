@@ -17,6 +17,8 @@
 #include "protocol/commands.pb.h"
 #include "protocol/config.pb.h"
 #include "request/conversion_request.h"
+#include "rewriter/merger_rewriter.h"
+#include "rewriter/number_rewriter.h"
 #include "rewriter/rewriter_interface.h"
 #include "rewriter/symbol_rewriter.h"
 
@@ -124,11 +126,17 @@ int main(int argc, char** argv) {
       *std::move(modules),
       [](const auto& modules) { return std::make_unique<mozc::ImmutableConverter>(modules); },
       [](const auto&, const auto&, const auto&) { return std::make_unique<NoPrediction>(); },
-      // Only symbol candidates (e.g. えん -> ¥) are added; emoji, emoticon, English and
-      // other rewriters stay disabled.
+      // Only number forms (e.g. １ -> ① 一 壱) and symbol candidates (e.g. えん -> ¥) are added;
+      // emoji, emoticon, English and other rewriters stay disabled. NumberRewriter keeps the last
+      // chosen number style only in memory and only in Finish(), which this worker never calls,
+      // so nothing is learned. The order follows upstream rewriter.cc.
       [](const auto& modules) -> std::unique_ptr<mozc::RewriterInterface> {
+        auto merged = std::make_unique<mozc::MergerRewriter>();
+        merged->AddRewriter(std::make_unique<mozc::NumberRewriter>(
+            modules.GetDataManager().GetCounterSuffixSortedArray(), modules.GetPosMatcher()));
         const auto data = modules.GetDataManager().GetSymbolRewriterData();
-        return std::make_unique<mozc::SymbolRewriter>(data[0], data[1]);
+        merged->AddRewriter(std::make_unique<mozc::SymbolRewriter>(data[0], data[1]));
+        return merged;
       });
 
   std::string reading;
