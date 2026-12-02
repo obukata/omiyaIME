@@ -61,9 +61,9 @@ public final class WalkView: NSView {
             self.distance = distance
             self.place = place
         }
-        /// The place is fixed for now; places that change with distance are still to be decided.
+        /// The place is the prefecture the walked distance has reached.
         public static func walked(_ progress: WalkProgress) -> Status {
-            Status(distance: progress.distanceText, place: "大阪")
+            Status(distance: progress.distanceText, place: JapanStages.position(steps: progress.steps).stage.name)
         }
     }
 
@@ -89,6 +89,9 @@ public final class WalkView: NSView {
     private let plateShadow = CALayer()
     /// The distance under Omiya's feet while the stage is closed.
     private let footLabel = CALayer()
+    /// The place, under the distance, also only while the stage is closed.
+    private let placeLabel = CALayer()
+    private var lastStageIndex: Int?
     private var feetPoint = CGPoint.zero
     private let gear = IconButton(toolTip: "おみや君の設定")
     private let treasure = IconButton(toolTip: "たからもの")
@@ -228,6 +231,9 @@ public final class WalkView: NSView {
         footLabel.magnificationFilter = .nearest
         footLabel.contentsScale = 2
         scene.addSublayer(footLabel)
+        placeLabel.magnificationFilter = .nearest
+        placeLabel.contentsScale = 2
+        scene.addSublayer(placeLabel)
         findIcon.bounds = CGRect(x: 0, y: 0, width: 32, height: 32)
         findIcon.contentsScale = 2
         findIcon.magnificationFilter = .nearest
@@ -302,6 +308,11 @@ public final class WalkView: NSView {
                                      y: feetPoint.y + layout.footLabelGap,
                                      width: label.points.width, height: label.points.height)
         }
+        if let label = PixelArt.outlinedLabel(status.place, size: layout.footLabelSize) {
+            placeLabel.contents = label.image
+            placeLabel.frame = CGRect(x: (feetPoint.x - label.points.width / 2).rounded(), y: footLabel.frame.maxY,
+                                      width: label.points.width, height: label.points.height)
+        }
         CATransaction.commit()
     }
 
@@ -355,6 +366,7 @@ public final class WalkView: NSView {
             part.opacity = expanded ? 1 : 0
         }
         footLabel.opacity = expanded ? 0 : 1
+        placeLabel.opacity = expanded ? 0 : 1
         dogOutline.opacity = expanded ? 0 : 1
         CATransaction.commit()
     }
@@ -420,6 +432,10 @@ public final class WalkView: NSView {
         lastSteps = progress.steps
         if let lastDigCount, progress.digCount > lastDigCount { startDig(finding: progress.lastFind) }
         lastDigCount = progress.digCount
+        // A quiet chime when Omiya walks into the next prefecture; not on the first read.
+        let stageIndex = JapanStages.position(steps: progress.steps).index
+        if let lastStageIndex, stageIndex > lastStageIndex { sound.playArea() }
+        lastStageIndex = stageIndex
         status = .walked(progress)
     }
 

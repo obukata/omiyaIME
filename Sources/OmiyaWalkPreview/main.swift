@@ -37,6 +37,17 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+// Development option: `--prefecture-snapshot out.png steps` writes the prefecture page and exits.
+if let index = CommandLine.arguments.firstIndex(of: "--prefecture-snapshot"), index + 2 < CommandLine.arguments.count {
+    MainActor.assumeIsolated {
+        let steps = Int(CommandLine.arguments[index + 2]) ?? 0
+        if let data = TreasureWindowController.prefecturesSnapshotPNG(steps: steps) {
+            try? data.write(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
+        }
+    }
+    exit(0)
+}
+
 // Development option: `--treasure-snapshot out.png` writes the treasure list as a picture and exits.
 if let index = CommandLine.arguments.firstIndex(of: "--treasure-snapshot"), index + 1 < CommandLine.arguments.count {
     MainActor.assumeIsolated {

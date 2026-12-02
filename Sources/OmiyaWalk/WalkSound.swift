@@ -1,6 +1,6 @@
 import AppKit
 
-/// The only two sounds of the walk: digging and finding something.
+/// The only sounds of the walk: digging, finding something, and entering the next prefecture.
 /// They can be turned off from the speaker icon; the choice is remembered.
 @MainActor
 public final class WalkSound {
@@ -10,6 +10,7 @@ public final class WalkSound {
     private let defaults: UserDefaults
     private let dig = WalkSound.load("dig")
     private let find = WalkSound.load("find")
+    private let area = WalkSound.load("area")
 
     /// `muted` never plays, whatever the setting; for snapshots.
     private let muted: Bool
@@ -27,6 +28,7 @@ public final class WalkSound {
 
     func playDig() { play(dig) }
     func playFind() { play(find) }
+    func playArea() { play(area) }
 
     private func play(_ sound: NSSound?) {
         guard isOn, !muted, let sound else { return }

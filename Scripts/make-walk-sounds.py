@@ -18,3 +18,10 @@ def square(f, dur, vol):
     return vol*s*np.minimum(tt/0.004,1)*np.exp(-tt/(dur*0.9))
 notes=[(784,0.07),(1047,0.07),(1319,0.07),(1568,0.07),(2093,0.28)]
 save('find', np.concatenate([square(f,d,0.18) for f,d in notes]))
+# Area: a soft two-note chime when Omiya walks into the next prefecture. Quieter than the others.
+def chime(f, dur, vol):
+    m=int(RATE*dur); tt=np.arange(m)/RATE
+    tone=np.sin(2*np.pi*f*tt)+0.3*np.sin(2*np.pi*2*f*tt)
+    return vol*tone*np.minimum(tt/0.01,1)*np.exp(-tt/(dur*0.35))
+first=chime(880,0.16,0.16); second=chime(1319,0.7,0.16)
+save('area', np.concatenate([first, second]))
