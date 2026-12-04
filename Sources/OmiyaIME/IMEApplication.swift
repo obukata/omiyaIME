@@ -33,6 +33,8 @@ struct IMEApplication {
 
         // Reapply the chosen menu icon, e.g. after a reinstall restored the default one.
         MenuIconInstaller.apply(MenuIconInstaller.current)
+        // おみや君のお散歩の表示を始める（W-27）。
+        WalkLauncher.launch()
 
         withExtendedLifetime(server) {
             NSApplication.shared.run()

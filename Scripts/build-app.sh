@@ -28,6 +28,19 @@ if [ -n "${OMIYAIME_MOZC_DIR:-}" ]; then
     fi
     codesign --verify --strict "$helper"
 fi
+# おみや君のお散歩の表示（W-27）。IMEが起動する小さなアプリとして入れる。
+walk="$bundle/Contents/Helpers/OmiyaWalk.app"
+mkdir -p "$walk/Contents/MacOS" "$walk/Contents/Resources"
+cp "$project/Bundle/WalkHelper-Info.plist" "$walk/Contents/Info.plist"
+plutil -lint "$walk/Contents/Info.plist" >&2
+cp "$bin/omiya-walk" "$walk/Contents/MacOS/omiya-walk"
+cp -R "$bin/omiyaIME_OmiyaWalk.bundle" "$walk/Contents/Resources/"
+if [ -n "${OMIYAIME_SIGNING_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$OMIYAIME_SIGNING_IDENTITY" "$walk"
+else
+    codesign --force --sign - "$walk"
+fi
+codesign --verify --strict "$walk"
 if [ -n "${OMIYAIME_SIGNING_IDENTITY:-}" ]; then
     codesign --options runtime --timestamp --sign "$OMIYAIME_SIGNING_IDENTITY" "$bundle"
 else
