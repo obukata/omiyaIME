@@ -20,14 +20,14 @@ public final class WalkMenuBarItem: NSObject {
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let soundItem = NSMenuItem(title: "音", action: nil, keyEquivalent: "")
 
-    /// `extraItems` are added at the end of the menu, e.g. the display choice and 終了.
+    /// `extraItems` are added at the end of the menu, e.g. the display choice.
     public init(progressFile: WalkProgressFile = WalkProgressFile(), sound: WalkSound = .shared,
                 extraItems: [NSMenuItem] = []) {
         self.progressFile = progressFile
         self.sound = sound
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
-        if let url = Bundle.module.url(forResource: "menubar_icon", withExtension: "png"),
+        if let url = WalkResources.bundle.url(forResource: "menubar_icon", withExtension: "png"),
            let icon = NSImage(contentsOf: url) {
             icon.size = NSSize(width: 16, height: 16)
             icon.isTemplate = true
@@ -184,7 +184,7 @@ public final class WalkDisplay: NSObject {
             let panel = WalkPanel()
             let menu = makeMenu()
             menu.autoenablesItems = false
-            menu.insertItem(.separator(), at: 0)
+            if !menu.items.isEmpty { menu.insertItem(.separator(), at: 0) }
             displayItems().reversed().forEach { menu.insertItem($0, at: 0) }
             panel.walkView?.menu = menu
             panel.walkView?.gearMenu = menu

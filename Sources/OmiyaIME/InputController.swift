@@ -136,6 +136,8 @@ final class InputController: IMKInputController, @unchecked Sendable {
             ?? ((sender as? [AnyHashable: Any])?[kIMKCommandMenuItemName] as? NSMenuItem)
         guard let tag = item?.tag, WalkDisplayMode.allCases.indices.contains(tag) else { return }
         WalkSettings().displayMode = WalkDisplayMode.allCases[tag]
+        // In case the display program was quit or crashed, start it again.
+        MainActor.assumeIsolated { WalkLauncher.launch() }
     }
 
     override func showPreferences(_ sender: Any!) {

@@ -72,3 +72,9 @@ OMIYAIME_TEST_BUNDLE="$app" swift test --arch arm64
 ### 一般配布する場合
 
 他の人に配る場合は、Developer ID Application署名とAppleの公証が必要です（年額費用あり）。`OMIYAIME_SIGNING_IDENTITY` を指定してビルドし、`xcrun notarytool` で公証します。公開や配布は別途判断します。
+
+## 素材と出典
+
+- 都道府県の面積：「令和8年全国都道府県市区町村別面積調（7月1日時点）」（国土地理院） https://www.gsi.go.jp/KOKUJYOHO/MENCHO-title.htm をもとに作成。おみや君のお散歩のステージの長さは、この面積の平方根を1/16にして計算した値で、国土地理院の数値そのものではない。
+- おみや君（柴犬）のドット絵、街の背景、宝物の絵、入力メニューの柴犬アイコン：利用者がAI（ChatGPT など）で作った下書きを、透過・切り出し・縮小したもの。人の手で描いた絵ではない。あとで正式な素材に差し替える予定。
+- おみや君のお散歩の音：`Scripts/make-walk-sounds.py` で波形を計算して作ったもの。

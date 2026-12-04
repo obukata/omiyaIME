@@ -37,7 +37,7 @@ public final class WalkSound {
     }
 
     private static func load(_ name: String) -> NSSound? {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "wav") else { return nil }
+        guard let url = WalkResources.bundle.url(forResource: name, withExtension: "wav") else { return nil }
         let sound = NSSound(contentsOf: url, byReference: false)
         sound?.volume = 0.6
         return sound

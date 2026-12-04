@@ -503,7 +503,7 @@ final class IconButton: NSView {
 /// Loads the bundled draft art.
 enum WalkArt {
     static func image(named name: String) -> CGImage? {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "png"),
+        guard let url = WalkResources.bundle.url(forResource: name, withExtension: "png"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }

@@ -20,6 +20,9 @@ codesign --verify --strict "$app"
 
 # 動作中の旧版を止める（次の入力時に macOS が新しい版を起動する）
 pkill -x omiyaIME 2>/dev/null || true
+# おみや君の表示も止める（IMEが起動するときに新しい版を起動し直す）。開発用の試作アプリも止める
+pkill -x omiya-walk 2>/dev/null || true
+pkill -x omiya-walk-preview 2>/dev/null || true
 
 mkdir -p "$dest_dir"
 [ -d "$dest" ] && chmod -R u+w "$dest"
