@@ -56,7 +56,7 @@
 | 対象 | 確認できた条件と残る確認 |
 |---|---|
 | MozcのGoogle作成コード | BSD-3-Clause。ソース再配布時の告知保持、バイナリ配布時の告知・免責文の添付、名称による推奨表示の制限。第三者コードは各パスを確認。 [LICENSE](https://github.com/google/mozc/blob/04d909a1a4a3fc59769a53697ceac67e68606681/LICENSE) |
-| 入力メニューの柴犬アイコン（`Bundle/Artwork/omiya-shiba.png`、別デザイン `omiya-shiba-filled.png`） | 2026-11-27 に利用者が「AIで作った」と回答した、飼い犬おみやのドット絵。`Scripts/make-icons.swift` で16ptのテンプレート画像に変換する。使ったAIツール名とその利用規約（生成物の商用・再配布の扱い）は未記録。OSSとして公開・配布する前に確認する。 |
+| 入力メニューの柴犬アイコン（`Bundle/Artwork/omiya-shiba.png`、別デザイン `omiya-shiba-filled.png`） | 2026-11-27 に利用者が「AIで作った」と回答した、飼い犬おみやのドット絵。`Scripts/make-icons.swift` で16ptのテンプレート画像に変換する。おみや君のメニューバー表示（`Sources/OmiyaWalk/Resources/menubar_icon.png`）にも、同じ絵（`IconPreview-shiba.png` の複製）を使う。使ったAIツール名とその利用規約（生成物の商用・再配布の扱い）は未記録。OSSとして公開・配布する前に確認する。 |
 | おみや君の散歩の仮素材（`Sources/OmiyaWalk/Resources/`） | 2026-11-27 に利用者がChatGPTで生成した柴犬のコマ絵（歩く・掘る・拾う・座る・眠る）、街の背景、宝物146種の下書き（2026-11-27、2026-11-28）。試作用に、透過・切り出し・縮小だけを行った。利用者が後で正式な素材に差し替える予定。ChatGPT（OpenAI）の利用規約での生成物の扱いは未確認。公開・配布の前に確認するか、差し替える。 |
 | おみや君の散歩の仮の音（`Sources/OmiyaWalk/Resources/dig.wav`、`find.wav`、`area.wav`） | 2026-11-28（`area.wav` は 2026-12-02）に `Scripts/make-walk-sounds.py` で波形を計算して作った。既存の音源や素材は使っていないので、このプロジェクトのライセンスで配布できる。利用者が後で正式な素材に差し替える予定。 |
 | 都道府県の面積（`Sources/OmiyaWalkCore/Stage.swift`） | 国土地理院「令和8年全国都道府県市区町村別面積調（7月1日時点）」の数値（2026-12-02 確認）。数値を47個使っているだけで、表や文書は複製していない。出典はコードと仕様書に書いた。国土地理院コンテンツ利用規約での扱いは未確認。公開・配布の前に確認する。 |

@@ -109,6 +109,16 @@ final class InputController: IMKInputController, @unchecked Sendable {
             let item = NSMenuItem(title: "おみやIMEの設定…", action: #selector(showPreferences(_:)), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
+            // おみや君の表示 (W-27). The program that shows him follows this setting.
+            menu.addItem(.separator())
+            let current = WalkSettings().displayMode
+            for mode in WalkDisplayMode.allCases {
+                let choice = NSMenuItem(title: "おみや君：\(mode.title)", action: #selector(chooseWalkDisplay(_:)), keyEquivalent: "")
+                choice.target = self
+                choice.tag = WalkDisplayMode.allCases.firstIndex(of: mode) ?? 0
+                choice.state = mode == current ? .on : .off
+                menu.addItem(choice)
+            }
             return MainThreadMenu(menu)
         }.menu
     }
@@ -117,6 +127,15 @@ final class InputController: IMKInputController, @unchecked Sendable {
     private struct MainThreadMenu: @unchecked Sendable {
         let menu: NSMenu
         init(_ menu: NSMenu) { self.menu = menu }
+    }
+
+    /// IMK calls input menu actions with a dictionary that holds the chosen item, not the item itself.
+    @objc func chooseWalkDisplay(_ sender: Any!) {
+        guard Thread.isMainThread else { return }
+        let item = (sender as? NSMenuItem)
+            ?? ((sender as? [AnyHashable: Any])?[kIMKCommandMenuItemName] as? NSMenuItem)
+        guard let tag = item?.tag, WalkDisplayMode.allCases.indices.contains(tag) else { return }
+        WalkSettings().displayMode = WalkDisplayMode.allCases[tag]
     }
 
     override func showPreferences(_ sender: Any!) {

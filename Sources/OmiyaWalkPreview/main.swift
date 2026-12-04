@@ -7,26 +7,24 @@ import OmiyaWalkCore
 
 @MainActor
 final class PreviewDelegate: NSObject, NSApplicationDelegate {
-    private var panel: WalkPanel?
+    private var display: WalkDisplay?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let panel = WalkPanel()
-        let menu = NSMenu()
-        let settings = menu.addItem(withTitle: "おみや君の設定…（準備中）", action: nil, keyEquivalent: "")
-        settings.isEnabled = false
-        menu.autoenablesItems = false
-        menu.addItem(.separator())
-        // Prototype only: dig right away instead of waiting for the next kilometre. The find is saved.
-        let dig = menu.addItem(withTitle: "（試作用）いま掘る", action: #selector(digNow), keyEquivalent: "")
-        dig.target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
-        panel.walkView?.menu = menu
-        panel.walkView?.gearMenu = menu
-        panel.walkView?.onTreasure = { TreasureWindowController.shared.show() }
-        panel.placeAtLowerRight()
-        panel.orderFrontRegardless()
-        self.panel = panel
+        let display = WalkDisplay(makeMenu: { [unowned self] in
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            let settings = menu.addItem(withTitle: "おみや君の設定…（準備中）", action: nil, keyEquivalent: "")
+            settings.isEnabled = false
+            menu.addItem(.separator())
+            // Prototype only: dig right away instead of waiting for the next kilometre. The find is saved.
+            let dig = menu.addItem(withTitle: "（試作用）いま掘る", action: #selector(self.digNow), keyEquivalent: "")
+            dig.target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+            return menu
+        })
+        display.start()
+        self.display = display
     }
 
     @objc private func digNow() {

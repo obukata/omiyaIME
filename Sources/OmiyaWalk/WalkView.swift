@@ -91,7 +91,6 @@ public final class WalkView: NSView {
     private let footLabel = CALayer()
     /// The place, under the distance, also only while the stage is closed.
     private let placeLabel = CALayer()
-    private var lastStageIndex: Int?
     private var feetPoint = CGPoint.zero
     private let gear = IconButton(toolTip: "おみや君の設定")
     private let treasure = IconButton(toolTip: "たからもの")
@@ -114,8 +113,7 @@ public final class WalkView: NSView {
     private let outlines: [String: CGImage]
     private let dogOutline = CALayer()
     private var poses = PoseMachine()
-    private var lastSteps: Int?
-    private var lastDigCount: Int?
+    private var watcher = WalkWatcher()
     private var lastFrame: PoseMachine.Frame?
     private var wasShowingFind = false
     /// The treasure from the latest dig, shown above Omiya for a moment.
@@ -428,14 +426,11 @@ public final class WalkView: NSView {
         guard date != progressDate else { return }
         progressDate = date
         let progress = progressFile.load()
-        if let lastSteps, progress.steps > lastSteps { poses.noteStep(at: elapsed) }
-        lastSteps = progress.steps
-        if let lastDigCount, progress.digCount > lastDigCount { startDig(finding: progress.lastFind) }
-        lastDigCount = progress.digCount
+        let changes = watcher.read(progress)
+        if changes.walked { poses.noteStep(at: elapsed) }
+        if let find = changes.dug { startDig(finding: find) }
         // A quiet chime when Omiya walks into the next prefecture; not on the first read.
-        let stageIndex = JapanStages.position(steps: progress.steps).index
-        if let lastStageIndex, stageIndex > lastStageIndex { sound.playArea() }
-        lastStageIndex = stageIndex
+        if changes.enteredStage != nil { sound.playArea() }
         status = .walked(progress)
     }
 
