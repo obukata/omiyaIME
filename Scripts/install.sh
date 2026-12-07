@@ -35,7 +35,7 @@ xattr -cr "$dest"
 cache=$(getconf DARWIN_USER_CACHE_DIR)
 find "$cache" -maxdepth 3 -name 'com.apple.IntlDataCache.le*' -delete 2>/dev/null || true
 
-# 登録し、有効化リストへ追加する（既にあれば追加しない）
+# 登録し、まだ有効でない入力ソースだけを有効にする（入れ直しでは何も変えない）
 swift "$project/Scripts/register-input-source.swift" --install-path "$dest" --enable
 killall TextInputMenuAgent 2>/dev/null || true
 # カーソル下の入力モード表示（青い丸）は古い表示内容を持ち続けるため再起動する（必要時に自動で起動し直す）
