@@ -4,15 +4,16 @@ import Foundation
 // 使い方:
 //   swift Scripts/register-input-source.swift [--install-path PATH] [--enable] [--check] [--remove]
 //   --install-path  登録するアプリの場所（既定: ~/Library/Input Methods/omiyaIME.app）
-//   --enable        まだ有効でない入力ソースだけを有効にする（すでに有効なら何もしない）
+//   --enable        有効になっていない入力ソースがあれば、キーボード設定から追加するよう案内する
 //   --check         登録・有効化の状態を表示するだけ（変更しない）
-//   --remove        omiyaIME の入力ソースを無効にする（アプリ自体は削除しない）
+//   --remove        古い場所に残った有効化の記録を取り除き、無効にする方法を案内する（アプリ自体は削除しない）
 //
-// 有効化はmacOSの関数（TISEnableInputSource）に任せる。macOS 26 では他社製の入力ソースの有効化を
-// com.apple.inputsources の AppleEnabledThirdPartyInputSources に記録している。以前はこのスクリプトが
-// 古い場所（com.apple.HIToolbox の AppleEnabledInputSources）に直接書いていたため、入れ直すたびに
-// 入力メニューに同じ入力ソースが重複して出ていた（2026-12-07 実機で確認）。古い場所に残った
-// omiyaIME の記録は、実行のたびに取り除く。
+// 有効・無効の記録には書き込まない。macOS 26 では他社製の入力ソースの有効化を com.apple.inputsources の
+// AppleEnabledThirdPartyInputSources に記録している。以前はこのスクリプトが古い場所
+// （com.apple.HIToolbox の AppleEnabledInputSources）に直接書いていたため、入れ直すたびに入力メニューに
+// 同じ入力ソースが重複して出ていた。スクリプトから呼んだ TISEnableInputSource / TISDisableInputSource は
+// 成功を返しても状態が変わらなかった（2026-12-07 macOS 26.5.2 で確認）。このため有効化は、
+// キーボード設定からの追加（macOS自身の手順）に任せる。古い場所に残った omiyaIME の記録は、見つけたら取り除く。
 
 let bundleID = "jp.omiyaime.inputmethod.omiyaIME"
 let legacyDomain = "com.apple.HIToolbox" as CFString
@@ -51,6 +52,11 @@ func removeLegacyEntries() -> Bool {
     guard kept.count != entries.count else { return false }
     CFPreferencesSetAppValue(legacyKey, kept as CFArray, legacyDomain)
     guard CFPreferencesAppSynchronize(legacyDomain) else { fail("入力ソース設定を保存できませんでした") }
+    // Tell the input menu and other apps that the enabled list changed, so they reload it.
+    if let name = kTISNotifyEnabledKeyboardInputSourcesChanged {
+        DistributedNotificationCenter.default().postNotificationName(.init(name as String), object: nil,
+                                                                     userInfo: nil, deliverImmediately: true)
+    }
     return true
 }
 
@@ -71,10 +77,7 @@ func ourSources() -> [TISInputSource] {
 
 if remove {
     removeLegacyEntries()
-    for source in ourSources() where flag(source, kTISPropertyInputSourceIsEnabled) {
-        TISDisableInputSource(source)
-    }
-    print("omiyaIME の入力ソースを無効にしました")
+    print("入力ソースを外すには、キーボード設定の「入力ソース」→「編集…」で「ひらがな（おみや）」「英字（おみや）」を選んで「−」を押してください")
     exit(EXIT_SUCCESS)
 }
 
@@ -90,10 +93,11 @@ if !checkOnly {
 }
 
 if enable {
-    // Only sources not yet enabled; a reinstall finds them enabled and changes nothing.
-    for source in ourSources() where !flag(source, kTISPropertyInputSourceIsEnabled) {
-        let status = TISEnableInputSource(source)
-        if status != noErr { print("有効にできませんでした: \(string(source, kTISPropertyInputSourceID) ?? "?")（\(status)）") }
+    // A reinstall finds the modes enabled and changes nothing. A first install is enabled by the user
+    // in Keyboard Settings, the way macOS records it itself.
+    let modes = ourSources().filter { flag($0, kTISPropertyInputSourceIsSelectCapable) }
+    if modes.contains(where: { !flag($0, kTISPropertyInputSourceIsEnabled) }) {
+        print("キーボード設定の「入力ソース」→「編集…」→「＋」→「日本語」から「ひらがな（おみや）」と「英字（おみや）」を追加してください")
     }
 }
 
