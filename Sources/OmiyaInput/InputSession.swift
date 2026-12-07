@@ -121,7 +121,11 @@ public struct InputSession {
             romaji.finalizePending()
             katakana = true
             return .mark(display(romaji.markedText))
-        case .tab, .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
+        case .tab:
+            // Tab does nothing while text is marked; passing it on let the app replace the marked text
+            // with a tab (2026-12-07 user report).
+            return romaji.isEmpty ? .passThrough : .mark(display(romaji.markedText))
+        case .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
             return .passThrough
         }
     }
@@ -146,6 +150,8 @@ public struct InputSession {
             if romaji.isEmpty { katakana = false }
         case .escape:
             return cancelComposition()
+        case .tab:
+            break
         default:
             guard case .commit(let text) = finishComposition() else { return .passThrough }
             return .commitThenPassThrough(text)
