@@ -88,10 +88,15 @@ final class InputSessionTests: XCTestCase {
         var session = InputSession()
         XCTAssertTrue(type("tesuto", in: &session) == .mark("てすと"))
         XCTAssertTrue(session.handle(.tab) == .mark("てすと"))
+        for arrow in [InputSession.Key.previousSegment, .nextSegment, .previousCandidate, .nextCandidate,
+                      .shrinkSegment, .expandSegment] {
+            XCTAssertTrue(session.handle(arrow) == .mark("てすと"))
+        }
         XCTAssertTrue(session.handle(.delete) == .mark("てす"))
         XCTAssertTrue(session.handle(.enter) == .commit("てす"))
-        // With nothing typed, Tab is left to the application.
+        // With nothing typed, Tab and the arrows are left to the application.
         XCTAssertTrue(session.handle(.tab) == .passThrough)
+        XCTAssertTrue(session.handle(.previousSegment) == .passThrough)
 
         var english = InputSession()
         _ = english.handle(.text("A"))
