@@ -25,20 +25,32 @@ pkill -x omiya-walk 2>/dev/null || true
 pkill -x omiya-walk-preview 2>/dev/null || true
 
 mkdir -p "$dest_dir"
-[ -d "$dest" ] && chmod -R u+w "$dest"
-rm -rf "$dest"
-ditto "$app" "$dest"
+if [ -d "$dest" ]; then
+    # 入れ直し（更新）: アプリのフォルダは消さずに、中身だけを置き換える。
+    # フォルダを消してから置き直すと、入力メニューがおみやIMEを見失い、
+    # キーボード設定から追加し直すまで出なくなった（2026-12-07 macOS 26.5.2）。
+    first_install=false
+    chmod -R u+w "$dest"
+    rsync -a --delete "$app/" "$dest/"
+else
+    first_install=true
+    ditto "$app" "$dest"
+fi
 chmod -R u+w "$dest"
 xattr -cr "$dest"
 
-# 入力ソース一覧のキャッシュを作り直させる（再生成される一時データ）
-cache=$(getconf DARWIN_USER_CACHE_DIR)
-find "$cache" -maxdepth 3 -name 'com.apple.IntlDataCache.le*' -delete 2>/dev/null || true
+if $first_install; then
+    # 入力ソース一覧のキャッシュを作り直させる（再生成される一時データ）
+    cache=$(getconf DARWIN_USER_CACHE_DIR)
+    find "$cache" -maxdepth 1 -name 'com.apple.IntlDataCache.le*' -delete 2>/dev/null || true
+fi
 
-# 登録し、有効化リストへ追加する（既にあれば追加しない）
+# 登録する。有効・無効の記録には書き込まず、有効でなければキーボード設定からの追加を案内する
 swift "$project/Scripts/register-input-source.swift" --install-path "$dest" --enable
-killall TextInputMenuAgent 2>/dev/null || true
-# カーソル下の入力モード表示（青い丸）は古い表示内容を持ち続けるため再起動する（必要時に自動で起動し直す）
-killall -9 CursorUIViewService TextInputSwitcher 2>/dev/null || true
+if $first_install; then
+    killall TextInputMenuAgent 2>/dev/null || true
+    # カーソル下の入力モード表示（青い丸）は古い表示内容を持ち続けるため再起動する（必要時に自動で起動し直す）
+    killall -9 CursorUIViewService TextInputSwitcher 2>/dev/null || true
+fi
 echo "完了しました。メニューバーの入力メニューから「ひらがな（おみや）」を選んでください。"
 echo "表示されない場合は一度ログアウトしてログインし直してください。"

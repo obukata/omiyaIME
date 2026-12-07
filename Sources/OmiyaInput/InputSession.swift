@@ -130,7 +130,9 @@ public struct InputSession {
             katakana = true
             return .mark(display(romaji.markedText))
         case .tab, .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
-            return .passThrough
+            // Tab and the arrow keys do nothing while text is marked; passing them on let the app replace
+            // or drop the marked text (2026-12-07 user reports: Tab, then ←).
+            return romaji.isEmpty ? .passThrough : .mark(display(romaji.markedText))
         }
     }
 
@@ -154,7 +156,10 @@ public struct InputSession {
             if romaji.isEmpty { katakana = false }
         case .escape:
             return cancelComposition()
+        case .tab:
+            break
         default:
+            // Arrows confirm the English text and then move the cursor, so nothing is lost.
             guard case .commit(let text) = finishComposition() else { return .passThrough }
             return .commitThenPassThrough(text)
         }

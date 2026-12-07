@@ -52,7 +52,7 @@
 
 **未解決の課題**
 
-- 入力ソースの一覧で「ひらがな（おみや）」が重複して出る（2026-11-27 利用者報告）。TISの一覧で `jp.omiyaime.inputmethod.omiyaIME.Japanese` が2件返る。どちらも同じバンドル（~/Library/Input Methods）を指す。次を試したが、どれも変わらなかった：入力ソースのキャッシュ削除、TextInputMenuAgentの再起動、ビルド先のコピーのLaunchServices登録解除、再登録、`tsInputModeJISKeyboardShortcutKey` の追加。Info.plistはazooKeyとほぼ同じ構成で、azooKeyは重複しない。ログアウト・ログイン後に再確認する。旧バンドルID（`jp.omiyaime.inputmethod`）の `/Library/Input Methods/omiyaIME.app` は、削除に管理者権限が必要なため残っている（TISは無視している）。
+- 【解決 2026-12-07】入力ソースの一覧で「ひらがな（おみや）」が重複して出る（2026-11-27 利用者報告）。原因は、導入スクリプトが有効化の記録を古い場所（`com.apple.HIToolbox`）に直接書いていたこと（詳細は ARCHITECTURE.md の導入手順）。以下は当時の記録。TISの一覧で `jp.omiyaime.inputmethod.omiyaIME.Japanese` が2件返る。どちらも同じバンドル（~/Library/Input Methods）を指す。次を試したが、どれも変わらなかった：入力ソースのキャッシュ削除、TextInputMenuAgentの再起動、ビルド先のコピーのLaunchServices登録解除、再登録、`tsInputModeJISKeyboardShortcutKey` の追加。Info.plistはazooKeyとほぼ同じ構成で、azooKeyは重複しない。ログアウト・ログイン後に再確認する。旧バンドルID（`jp.omiyaime.inputmethod`）の `/Library/Input Methods/omiyaIME.app` は、削除に管理者権限が必要なため残っている（TISは無視している）。
 
 **解決済みの課題**
 

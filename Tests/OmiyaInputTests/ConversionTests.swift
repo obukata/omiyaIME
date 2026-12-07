@@ -149,10 +149,10 @@ final class ConversionTests: XCTestCase {
         let kept = presentation(plain.handle(.tab))
         XCTAssertEqual(kept?.isDictionaryFocused, false)
         XCTAssertTrue(kept?.text == "今日天気")
-        // Without a conversion, Tab is left to the application as before.
+        // Without a conversion, Tab while typing does nothing (see InputSessionTests).
         var typing = InputSession()
         _ = typing.handle(.text("a"))
-        XCTAssertTrue(typing.handle(.tab) == .passThrough)
+        XCTAssertTrue(typing.handle(.tab) == .mark("あ"))
     }
 
     private func preparedSession(_ converter: FixtureConverter) -> InputSession {
