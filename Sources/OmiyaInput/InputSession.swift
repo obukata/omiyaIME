@@ -34,7 +34,9 @@ public struct InputSession {
 
     public private(set) var mode: Mode = .japanese
     private var romaji = Romaji()
-    private var katakana = false
+    /// Characters at the start of the reading shown in katakana. Ctrl+K turns the text typed so far
+    /// into katakana; later input stays hiragana (2026-12-08 user request).
+    private var katakanaPrefix = 0
     private let converter: (any KanaKanjiConverter)?
     private var conversion: ActiveConversion?
 
@@ -114,12 +116,12 @@ public struct InputSession {
         case .delete:
             guard !romaji.isEmpty else { return .passThrough }
             romaji.deleteLast()
-            if romaji.isEmpty { katakana = false }
+            trimKatakana()
             return .mark(display(romaji.markedText))
         case .katakana:
             guard !romaji.isEmpty else { return .passThrough }
             romaji.finalizePending()
-            katakana = true
+            katakanaPrefix = romaji.resolvedText.count
             return .mark(display(romaji.markedText))
         case .tab, .nextCandidate, .previousCandidate, .nextSegment, .previousSegment, .expandSegment, .shrinkSegment:
             // Tab and the arrow keys do nothing while text is marked; passing them on let the app replace
@@ -145,7 +147,7 @@ public struct InputSession {
             return finishComposition()
         case .delete:
             romaji.deleteLast()
-            if romaji.isEmpty { katakana = false }
+            trimKatakana()
         case .escape:
             return cancelComposition()
         case .tab:
@@ -199,9 +201,19 @@ public struct InputSession {
         return .mark(display(romaji.markedText))
     }
 
+    private mutating func trimKatakana() {
+        katakanaPrefix = min(katakanaPrefix, romaji.resolvedText.count)
+    }
+
     private func display(_ text: String) -> String {
-        guard katakana else { return text }
-        return String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+        let count = min(katakanaPrefix, text.count)
+        guard count > 0 else { return text }
+        let split = text.index(text.startIndex, offsetBy: count)
+        return Self.toKatakana(String(text[..<split])) + text[split...]
+    }
+
+    private static func toKatakana(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
             if (0x3041...0x3096).contains(scalar.value),
                let converted = Unicode.Scalar(scalar.value + 0x60) {
                 return converted
@@ -218,7 +230,7 @@ public struct InputSession {
 
     private mutating func reset() {
         romaji = Romaji()
-        katakana = false
+        katakanaPrefix = 0
         conversion = nil
     }
 }
