@@ -140,6 +140,31 @@ final class InputSessionTests: XCTestCase {
         XCTAssertTrue(type("kana", in: &session) == .mark("かな"))
     }
 
+    func testKanaKeyAfterKatakanaContinuesInHiragana() {
+        var session = InputSession()
+        _ = type("katakana", in: &session)
+        XCTAssertTrue(session.handle(.katakana) == .mark("カタカナ"))
+        XCTAssertTrue(session.switchModeByKey(to: .japanese) == .mark("カタカナ"))
+        XCTAssertTrue(type("majiri", in: &session) == .mark("カタカナまじり"))
+        XCTAssertTrue(session.handle(.delete) == .mark("カタカナまじ"))
+        _ = type("ri", in: &session)
+        XCTAssertTrue(session.handle(.enter) == .commit("カタカナまじり"))
+        XCTAssertTrue(type("kana", in: &session) == .mark("かな"))
+    }
+
+    func testDeletingIntoKatakanaPartKeepsTheRestHiragana() {
+        var session = InputSession()
+        _ = type("aka", in: &session)
+        _ = session.handle(.katakana)
+        _ = session.switchModeByKey(to: .japanese)
+        _ = type("i", in: &session)
+        XCTAssertTrue(session.handle(.delete) == .mark("アカ"))
+        XCTAssertTrue(session.handle(.delete) == .mark("ア"))
+        XCTAssertTrue(type("ki", in: &session) == .mark("アき"))
+        // Ctrl+K again makes the whole reading katakana.
+        XCTAssertTrue(session.handle(.katakana) == .mark("アキ"))
+    }
+
     func testEnglishModeLetsHostHandleInput() {
         var session = InputSession()
         XCTAssertTrue(session.changeMode(to: .japanese) == .passThrough)

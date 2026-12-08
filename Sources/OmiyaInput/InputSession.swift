@@ -34,7 +34,10 @@ public struct InputSession {
 
     public private(set) var mode: Mode = .japanese
     private var romaji = Romaji()
+    /// New input is shown in katakana (after Ctrl+K, until かな is pressed).
     private var katakana = false
+    /// Characters at the start of the reading that stay katakana after かな ends katakana input.
+    private var katakanaPrefix = 0
     private let converter: (any KanaKanjiConverter)?
     private var conversion: ActiveConversion?
 
@@ -52,6 +55,12 @@ public struct InputSession {
     /// Switches mode (JIS かな / 英数 keys, input menu). Like the standard IME, unconverted text stays
     /// marked so typing continues in the new mode (2026-11-27 user answer); an active conversion is committed.
     public mutating func switchModeByKey(to mode: Mode) -> Action {
+        // Like the standard IME: かな after Ctrl+K keeps the katakana and continues in hiragana
+        // (2026-12-08 user request).
+        if mode == .japanese && self.mode == .japanese && conversion == nil && katakana {
+            katakanaPrefix = romaji.resolvedText.count
+            katakana = false
+        }
         self.mode = mode
         if conversion != nil { return finishComposition() }
         guard !romaji.isEmpty else { return .passThrough }
@@ -114,7 +123,7 @@ public struct InputSession {
         case .delete:
             guard !romaji.isEmpty else { return .passThrough }
             romaji.deleteLast()
-            if romaji.isEmpty { katakana = false }
+            trimKatakana()
             return .mark(display(romaji.markedText))
         case .katakana:
             guard !romaji.isEmpty else { return .passThrough }
@@ -145,7 +154,7 @@ public struct InputSession {
             return finishComposition()
         case .delete:
             romaji.deleteLast()
-            if romaji.isEmpty { katakana = false }
+            trimKatakana()
         case .escape:
             return cancelComposition()
         case .tab:
@@ -199,9 +208,21 @@ public struct InputSession {
         return .mark(display(romaji.markedText))
     }
 
+    private mutating func trimKatakana() {
+        if romaji.isEmpty { katakana = false }
+        katakanaPrefix = min(katakanaPrefix, romaji.resolvedText.count)
+    }
+
     private func display(_ text: String) -> String {
-        guard katakana else { return text }
-        return String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+        if katakana { return Self.toKatakana(text) }
+        let count = min(katakanaPrefix, text.count)
+        guard count > 0 else { return text }
+        let split = text.index(text.startIndex, offsetBy: count)
+        return Self.toKatakana(String(text[..<split])) + text[split...]
+    }
+
+    private static func toKatakana(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
             if (0x3041...0x3096).contains(scalar.value),
                let converted = Unicode.Scalar(scalar.value + 0x60) {
                 return converted
@@ -219,6 +240,7 @@ public struct InputSession {
     private mutating func reset() {
         romaji = Romaji()
         katakana = false
+        katakanaPrefix = 0
         conversion = nil
     }
 }
