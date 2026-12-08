@@ -71,6 +71,11 @@ OMIYAIME_TEST_BUNDLE="$app" swift test --arch arm64
 ioreg -l -w 0 | grep -o '"kCGSSessionSecureInputPID"=[0-9]*'
 ```
 
+### 使えないアプリ（既知の制限）
+
+- テキストエディットやメモなど、サンドボックスで動くアプリでは、おみやIMEを選んでも標準IMEのままになる。原因は調査中（docs/ROADMAP.md）。
+- Sublime Textでは、Ctrl+Kでカタカナにできない。Sublime TextがCtrl+Kを自分の「行末まで削除」に使い、IMEに渡さないため。
+
 ### 元に戻す
 
 ```sh
