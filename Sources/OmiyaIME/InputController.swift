@@ -154,20 +154,9 @@ final class InputController: IMKInputController, @unchecked Sendable {
         }
     }
 
-    /// Ctrl+K. Some apps (Sublime Text) pass the key with a control character instead of "k" even
-    /// when modifiers are ignored, so the physical K key is accepted when no letter is given
-    /// (2026-12-08 user report: Ctrl+K reached Sublime Text's own delete-to-end-of-line).
-    private static func isKatakanaKey(_ event: NSEvent) -> Bool {
-        guard let characters = event.charactersIgnoringModifiers?.lowercased(),
-              let scalar = characters.unicodeScalars.first, characters.unicodeScalars.count == 1,
-              (0x61...0x7A).contains(scalar.value)
-        else { return Int(event.keyCode) == kVK_ANSI_K }
-        return characters == "k"
-    }
-
     private static func key(for event: NSEvent) -> InputSession.Key? {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if modifiers == .control, Self.isKatakanaKey(event) {
+        if modifiers == .control, event.charactersIgnoringModifiers?.lowercased() == "k" {
             return .katakana
         }
         guard modifiers.subtracting(.shift).isEmpty else { return nil }
