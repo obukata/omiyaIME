@@ -14,6 +14,19 @@ final class DictionaryPreferences: ObservableObject {
         didSet { UserDefaults.standard.set(usesSystemDictionary, forKey: "UsesSystemDictionary") }
     }
     let systemDictionary = SystemUserDictionary()
+    /// Conversion learning (R-15): on unless turned off. Kept on this Mac only.
+    let learning = ConversionLearningFile(
+        location: URL.applicationSupportDirectory
+            .appending(path: "omiyaIME", directoryHint: .isDirectory)
+            .appending(path: "learning.json", directoryHint: .notDirectory),
+        isEnabled: UserDefaults.standard.object(forKey: "UsesLearning") as? Bool ?? true)
+    @Published var usesLearning = UserDefaults.standard.object(forKey: "UsesLearning") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(usesLearning, forKey: "UsesLearning")
+            learning.isEnabled = usesLearning
+        }
+    }
+    @Published private(set) var learnedCount = 0
 
     /// Entries used for conversion: this IME's own words first, then the macOS user dictionary.
     var conversionEntries: [UserDictionaryEntry] {
@@ -32,6 +45,31 @@ final class DictionaryPreferences: ObservableObject {
             entries = store.entries
         } catch {
             errorMessage = "ユーザ辞書を開けませんでした。"
+        }
+    }
+
+    func refreshLearnedCount() {
+        learnedCount = learning.learning.entries.count
+    }
+
+    func resetLearning() {
+        do {
+            try learning.reset()
+        } catch {
+            errorMessage = "学習内容を消せませんでした。"
+        }
+        refreshLearnedCount()
+    }
+
+    func exportLearning() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "おみやIME-学習内容.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try learning.exportData().write(to: url, options: .atomic)
+        } catch {
+            errorMessage = "学習内容を書き出せませんでした。"
         }
     }
 
@@ -132,7 +170,7 @@ private struct SettingsView: View {
                     .padding(.horizontal, 20)
                     .padding(.top, 16)
                 switch pane ?? .general {
-                case .general: GeneralSettings()
+                case .general: GeneralSettings(model: model)
                 case .dictionary: DictionarySettings(model: model)
                 }
             }
@@ -143,7 +181,9 @@ private struct SettingsView: View {
 }
 
 private struct GeneralSettings: View {
+    @ObservedObject var model: DictionaryPreferences
     @State private var icon = MenuIconInstaller.current
+    @State private var confirmsReset = false
 
     var body: some View {
         Form {
@@ -161,9 +201,31 @@ private struct GeneralSettings: View {
                 Text("メニューバーと、カーソル下の入力モード表示に使われます。反映まで数秒かかることがあります。")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Toggle("選んだ候補を覚える", isOn: $model.usesLearning)
+                LabeledContent("覚えている読み", value: "\(model.learnedCount)件")
+                HStack {
+                    Spacer()
+                    Button("書き出す…") { model.exportLearning() }
+                        .disabled(model.learnedCount == 0)
+                    Button("リセット…") { confirmsReset = true }
+                        .disabled(model.learnedCount == 0)
+                }
+            } header: {
+                Text("変換の学習")
+            } footer: {
+                Text("変換で選んだ候補を、次に同じ読みを変換したとき先頭に出します。ユーザ辞書の列の順番は変わりません。学習内容はこのMacの中だけに保存します。")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onChange(of: icon) { _, newValue in MenuIconInstaller.apply(newValue) }
+        .onAppear { model.refreshLearnedCount() }
+        .confirmationDialog("学習内容をすべて消しますか？", isPresented: $confirmsReset) {
+            Button("消す", role: .destructive) { model.resetLearning() }
+        } message: {
+            Text("消した内容は元に戻せません。候補の順番は、学習する前に戻ります。")
+        }
     }
 }
 

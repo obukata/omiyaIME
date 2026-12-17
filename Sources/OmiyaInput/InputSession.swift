@@ -39,9 +39,11 @@ public struct InputSession {
     private var katakanaPrefix = 0
     private let converter: (any KanaKanjiConverter)?
     private var conversion: ActiveConversion?
+    private let learning: (any CandidateLearning)?
 
-    public init(converter: (any KanaKanjiConverter)? = nil) {
+    public init(converter: (any KanaKanjiConverter)? = nil, learning: (any CandidateLearning)? = nil) {
         self.converter = converter
+        self.learning = learning
     }
 
     /// Mode change from the system (input menu, or keys macOS handles itself). Pending text is committed,
@@ -64,6 +66,11 @@ public struct InputSession {
     public mutating func finishComposition() -> Action {
         guard !romaji.isEmpty else { return .passThrough }
         let text = conversion?.text ?? display(romaji.resolvedText)
+        if let learning, let conversion {
+            for choice in conversion.choices {
+                learning.record(reading: choice.reading, phrase: choice.phrase, wasFirst: choice.wasFirst)
+            }
+        }
         reset()
         return .commit(text)
     }
@@ -107,7 +114,8 @@ public struct InputSession {
         case .space:
             if romaji.isEmpty { return .commit("　") }
             let reading = romaji.resolvedText
-            conversion = ActiveConversion(converter?.convert(reading, segmentLengths: nil), reading: reading)
+            conversion = ActiveConversion(converter?.convert(reading, segmentLengths: nil), reading: reading,
+                                          preferred: preferred)
             return conversion.map { .markConversion($0.presentation) } ?? .requestConversion(reading)
         case .enter:
             return finishComposition()
@@ -173,12 +181,16 @@ public struct InputSession {
         case .expandSegment, .shrinkSegment:
             if let converter {
                 active.resize(by: key == .expandSegment ? 1 : -1,
-                              reading: romaji.resolvedText, converter: converter)
+                              reading: romaji.resolvedText, converter: converter, preferred: preferred)
             }
         default: return .passThrough
         }
         conversion = active
         return .markConversion(active.presentation)
+    }
+
+    private var preferred: (String) -> [String] {
+        { [learning] reading in learning?.preferred(for: reading) ?? [] }
     }
 
     private static func asciiInput(_ text: String) -> Unicode.Scalar? {
