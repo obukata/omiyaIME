@@ -52,6 +52,8 @@
 
 **未解決の課題**
 
+- テキストエディットやメモなど、サンドボックスで動くアプリでは、おみやIMEを選んでも標準IMEのまま変わらない（2026-12-08 利用者報告、後回し）。azooKey（/Library/Input Methods、Developer ID署名）は使える。macOSの記録では、`imklaunchagent` が「Refusing connection name for bundle: unrecognized 'InputMethodConnectionName' value」と出して接続を断っている。接続名は azooKey と同じ「バンドルID＋_Connection」の形。`com.apple.security.temporary-exception.mach-register.global-name` を署名に加えても変わらなかった。残る候補は、置き場所（~/Library/Input Methods）と、Developer IDでない署名。
+- Sublime TextではCtrl+Kが効かない（2026-12-08 利用者報告）。Sublime TextはCtrl+Kを自分の「行末まで削除」（Default (OSX).sublime-keymap）に使い、IMEへ渡さない。調べ用の記録で、BackspaceはIMEに届くのにCtrl+Kは届かないことを確かめた。標準IMEでは効くため、Sublime Text側の扱いの違いと考えられる。対策（Sublime Text側でCtrl+Kの割り当てを外す）は未検証。
 - 【解決 2026-12-07】入力ソースの一覧で「ひらがな（おみや）」が重複して出る（2026-11-27 利用者報告）。原因は、導入スクリプトが有効化の記録を古い場所（`com.apple.HIToolbox`）に直接書いていたこと（詳細は ARCHITECTURE.md の導入手順）。以下は当時の記録。TISの一覧で `jp.omiyaime.inputmethod.omiyaIME.Japanese` が2件返る。どちらも同じバンドル（~/Library/Input Methods）を指す。次を試したが、どれも変わらなかった：入力ソースのキャッシュ削除、TextInputMenuAgentの再起動、ビルド先のコピーのLaunchServices登録解除、再登録、`tsInputModeJISKeyboardShortcutKey` の追加。Info.plistはazooKeyとほぼ同じ構成で、azooKeyは重複しない。ログアウト・ログイン後に再確認する。旧バンドルID（`jp.omiyaime.inputmethod`）の `/Library/Input Methods/omiyaIME.app` は、削除に管理者権限が必要なため残っている（TISは無視している）。
 
 **解決済みの課題**
